@@ -37,179 +37,148 @@
 | **Offline demo** | Samples, toy train, infer `hello` end-to-end |
 | **Desktop GUI** | Modern **PySide6** app (`loru-gui`) |
 | **Gloss vocab** | Default gloss set for demos |
-| **Serve** | Optional FastAPI for integrations |
+| **Serve** | Optional FastAPI for integration |
 
 ---
 
 ## Desktop GUI (Qt)
 
-Modern dark **PySide6** demo shell — full demo, samples, infer, train, gloss vocab.
-
-```powershell
+```bash
 pip install -e ".[gui]"
 loru-gui
-# or: loru gui
 ```
 
-<p align="center">
-  <img src="docs/screenshots/gui-demo.png" alt="Loru GUI — Full demo" width="100%" />
-</p>
-<p align="center"><em>Full offline demo (train → text → WAV)</em></p>
-
-<p align="center">
-  <img src="docs/screenshots/gui-samples.png" alt="Loru GUI — Samples" width="100%" />
-</p>
-<p align="center"><em>Landmark sample catalog</em></p>
-
-<p align="center">
-  <img src="docs/screenshots/gui-infer.png" alt="Loru GUI — Infer" width="100%" />
-</p>
-<p align="center"><em>Inference (sign→text / voice / gloss)</em></p>
-
-<p align="center">
-  <img src="docs/screenshots/gui-train.png" alt="Loru GUI — Train" width="100%" />
-</p>
-<p align="center"><em>Toy train</em></p>
-
-<p align="center">
-  <img src="docs/screenshots/gui-vocab.png" alt="Loru GUI — Vocab" width="100%" />
-</p>
-<p align="center"><em>Default gloss vocabulary</em></p>
+Modern PySide6 desktop app with:
+- Live webcam landmark overlay (MediaPipe)
+- Record / replay landmark sequences
+- Sign → text inference
+- Sign → voice (WAV export)
+- Model management
 
 ---
 
 ## Screenshots
 
-CLI / pipeline captures:
-
-| Pipeline | Samples |
-| :---: | :---: |
-| ![Sign→voice](docs/screenshots/demo-sign-to-voice.png) | ![Samples](docs/screenshots/demo-samples.png) |
-| *Offline sign → text → voice* | *Gloss sample catalog* |
+| GUI Main | Recording | Inference |
+| --- | --- | --- |
+| ![main](docs/screenshots/gui-main.png) | ![record](docs/screenshots/gui-record.png) | ![infer](docs/screenshots/gui-infer.png) |
 
 ---
 
 ## Quick start
 
-```powershell
-cd Loru
-python -m venv .venv
-.\.venv\Scripts\activate
-pip install -e ".[dev,gui]"
+```bash
+# Install
+pip install -e ".[dev]"
 
-loru version
-loru data list
+# Run demo (offline, no GPU)
 loru demo
-loru-gui
-```
 
-Demo writes audio under the configured output directory (e.g. `demo_hello.wav`).
+# Train a tiny model on sample data
+loru train --epochs 3
+
+# Run inference
+loru infer --input data/samples/hello.json
+
+# Export sign → voice WAV
+loru voice --input data/samples/hello.json --output hello.wav
+```
 
 ---
 
 ## CLI reference
 
-| Command | Purpose |
-| --- | --- |
-| `loru version` | Version + demo gloss vocab |
-| `loru demo` | Train smoke + infer text + voice on `hello` |
-| `loru gui` / `loru-gui` | **Qt desktop app** (needs `.[gui]`) |
-| `loru data list` | Landmark sample files |
-| `loru samples list [--gloss TEXT]` | Sample catalog with language and frame counts |
-| `loru infer demo -s hello` | Gloss → sentence |
-| `loru infer text …` | Sign file → text |
-| `loru train` / `eval` | Toy train + evaluation |
-| `loru serve` | Optional API |
-
-```powershell
-loru infer demo --sign thank_you
-loru demo
-loru-gui
+```bash
+loru --help
+loru demo --help
+loru train --help
+loru infer --help
+loru voice --help
+loru serve --help
 ```
 
 ---
 
 ## Data & pipeline
 
-```text
-samples (JSON landmarks)
-        │
-        ▼
-  toy train / vocab
-        │
-        ├─► sign_to_text  → gloss / sentence
-        └─► sign_to_voice → WAV path
+```
+landmarks (JSON) → [preprocess] → sequences → [model] → gloss/text → [TTS] → WAV
 ```
 
-| Path | Content |
-| --- | --- |
-| Samples | `SAMPLES_DIR` landmark sequences |
-| Outputs | `OUT_DIR` audio + reports |
-
-Respect consent and privacy for real sign recordings; demos use synthetic/offline fixtures.
+- **Input**: MediaPipe holistic landmarks (543 points × 3D) per frame
+- **Preprocessing**: Normalize, interpolate, augment
+- **Model**: Tiny transformer (CPU-friendly)
+- **Output**: Gloss IDs → text → optional voice synthesis
 
 ---
 
 ## Diagrams
 
-System architecture and workflow — full width. Open the HTML files for **dark/light theme** and export (PNG/SVG).
-
-### Architecture
-
-[Open interactive diagram](docs/diagrams/architecture.html)
-
-<p align="center">
-  <img src="docs/diagrams/architecture.svg" alt="Loru architecture" width="100%" />
-</p>
-
-### Workflow
-
-[Open interactive diagram](docs/diagrams/workflow.html)
-
-<p align="center">
-  <img src="docs/diagrams/workflow.svg" alt="Loru workflow" width="100%" />
-</p>
-
-*Generated with [archify](https://github.com/tt-a1i).*
+```mermaid
+flowchart LR
+    A[Webcam / Video] --> B[MediaPipe Holistic]
+    B --> C[Landmark JSON]
+    C --> D[Preprocess]
+    D --> E[Transformer Model]
+    E --> F[Gloss / Text]
+    F --> G[pyttsx3 TTS]
+    G --> H[WAV Output]
+```
 
 ---
 
 ## Repository layout
 
-```text
-src/loru/
-  cli.py
-  gui/            # PySide6 desktop demo (loru-gui)
-  infer/          # text, voice, pipeline
-  data/loader.py
-  models/vocab.py
-  train/toy_train.py
-docs/screenshots/
-docs/diagrams/
+```
+loru/
+├── src/loru/           # Package source
+│   ├── cli.py          # Typer CLI entrypoint
+│   ├── gui/            # PySide6 GUI
+│   ├── pipeline/       # Preprocess, model, inference
+│   ├── data/           # Sample data, vocab
+│   └── voice/          # TTS integration
+├── tests/              # Pytest suite
+├── data/               # Sample landmark JSON
+├── docs/               # Documentation
+├── pyproject.toml      # Project config
+└── README.md           # This file
 ```
 
 ---
 
 ## Development
 
-```powershell
-pytest -q
-ruff check src tests
-loru demo
-python scripts/capture_gui_shots.py   # refresh GUI screenshots
-```
+See **[CONTRIBUTING.md](CONTRIBUTING.md)** for:
+
+- Development setup
+- Running tests
+- Code style (Ruff)
+- Pull request checklist
+- MergeOS bounty claim flow
 
 ---
 
 ## MergeOS bounties
 
-High demand: **sign packs** (gloss + evidence photo/video + consent).  
-Star repos → claim issue → PR to **master** → MRG **25–200**.
+Loru is part of the **MergeOS** bounty program. Contributors earn **MRG tokens** for merged PRs.
+
+| Bounty | Reward | Status |
+| --- | --- | --- |
+| [#19 CONTRIBUTING.md](https://github.com/mergeos-bounties/Loru/issues/19) | 25 MRG | 🟢 Open |
+| [#20 CLI polish](https://github.com/mergeos-bounties/Loru/issues/20) | 50 MRG | 🟢 Open |
+| [#21 GUI features](https://github.com/mergeos-bounties/Loru/issues/21) | 100 MRG | 🟢 Open |
+| [#22 Model improvements](https://github.com/mergeos-bounties/Loru/issues/22) | 200 MRG | 🟢 Open |
+
+**Claim flow:** See [CONTRIBUTING.md#mergeos-bounty-claim-flow](CONTRIBUTING.md#mergeos-bounty-claim-flow)
+
+**Policy:** [docs/BOUNTY.md](docs/BOUNTY.md)
 
 ---
 
 ## License
 
-MIT · MergeOS / ThanhTrucSolutions
+MIT License — see [LICENSE](LICENSE) for details.
 
-![CI](https://github.com/mergeos-bounties/Loru/actions/workflows/ci.yml/badge.svg)
+---
+
+*Built with ❤️ by [MergeOS](https://github.com/mergeos-bounties) contributors*
